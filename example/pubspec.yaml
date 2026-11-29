@@ -3,13 +3,16 @@ description: Demonstrates how to use the flutter_ua plugin.
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
+version: 1.0.0+1
+
 environment:
-  sdk: ">=3.1.2 <4.0.0"
-  flutter: ">=3.0.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.11.1
 
   flutter_ua:
     # When depending on this package from a real application you should use:
@@ -19,13 +22,12 @@ dependencies:
     # the parent directory to use the current plugin's version.
     path: ../
 
-  cupertino_icons: ^1.0.2
-
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:
-
   uses-material-design: true

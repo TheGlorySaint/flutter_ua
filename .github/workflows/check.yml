@@ -7,18 +7,40 @@ on:
     branches: [ master ]
 
 jobs:
-  build:
+  dart:
+    name: Dart (Flutter ${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The minimum supported version (see pubspec.yaml).
+          - name: minimum
+            flutter-version: '3.47.x'
+          # An empty version selects the latest release of the stable channel.
+          - name: stable
+            flutter-version: ''
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ matrix.flutter-version }}
           channel: stable
 
       - name: Get package dependencies
         run: flutter pub get
+
+      - name: Check formatting
+        if: matrix.name == 'stable'
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart' | grep -v '\.g\.dart$')
+
+      - name: Check that Pigeon output is up to date
+        if: matrix.name == 'stable'
+        run: |
+          dart run pigeon --input pigeon/messages.dart
+          git diff --exit-code -- lib/src/messages.g.dart android/src/main/kotlin ios/flutter_ua/Sources
 
       - name: Analyze package
         run: flutter analyze
@@ -26,10 +48,67 @@ jobs:
       - name: Run package tests
         run: flutter test -r expanded
 
+      - name: Validate package for publishing
+        run: flutter pub publish --dry-run
+
       - name: Get example dependencies
         run: flutter pub get
         working-directory: ./example
 
       - name: Analyze example
         run: flutter analyze
+        working-directory: ./example
+
+      - name: Run example tests
+        run: flutter test -r expanded
+        working-directory: ./example
+
+  android:
+    name: Android build and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build example APK
+        run: flutter build apk --debug
+        working-directory: ./example
+
+      - name: Run Kotlin unit tests
+        run: ./gradlew :flutter_ua:testDebugUnitTest
+        working-directory: ./example/android
+
+  ios:
+    name: iOS build (${{ matrix.dependency-manager }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dependency-manager: [ 'swift-package-manager', 'cocoapods' ]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Use CocoaPods instead of Swift Package Manager
+        if: matrix.dependency-manager == 'cocoapods'
+        run: flutter config --no-enable-swift-package-manager
+
+      # Building the example is the CocoaPods check. `pod lib lint` cannot be used:
+      # it pulls the placeholder `Flutter` pod from CocoaPods trunk, which targets
+      # iOS 11 and is rejected by current Xcode versions.
+      - name: Build example for the iOS simulator
+        run: flutter build ios --simulator --debug
         working-directory: ./example

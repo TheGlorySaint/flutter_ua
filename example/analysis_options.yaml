@@ -5,6 +5,13 @@
 # IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be
 # invoked from the command line by running `flutter analyze`.
 
+analyzer:
+  # Native platform folders and build output contain no Dart code to analyze.
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+
 # The following line activates a set of recommended lints for Flutter apps,
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
@@ -27,7 +34,6 @@ linter:
     require_trailing_commas: true
     unawaited_futures: true
     null_check_on_nullable_type_parameter: true
-    avoid_null_checks_in_equality_operators: true
     cast_nullable_to_non_nullable: true
     prefer_conditional_assignment: true
     prefer_if_null_operators: true

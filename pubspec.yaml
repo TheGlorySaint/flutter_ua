@@ -1,20 +1,25 @@
 name: flutter_ua
-description: Retrieve Android/iOS device user agents in Flutter.
-version: 1.0.2
+description: Retrieve the Android and iOS user agent, WebView user agent and typed device metadata (device name, app version, OS version) in Flutter.
+version: 2.0.0
 homepage: https://github.com/TheGlorySaint/flutter_ua
+repository: https://github.com/TheGlorySaint/flutter_ua
+issue_tracker: https://github.com/TheGlorySaint/flutter_ua/issues
 
 environment:
-  sdk: ">=3.8.0 <4.0.0"
-  flutter: ">=3.35.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  # Imported by the Pigeon-generated code. ^1.18.3 is what Flutter 3.47 pins.
+  meta: ^1.18.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  pigeon: ^30.0.4
 
 # The following section is specific to Flutter.
 flutter:

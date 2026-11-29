@@ -1,5 +1,10 @@
 .DS_Store
 .dart_tool/
+.flutter-plugins-dependencies
+
+# Swift Package Manager
+.build/
+.swiftpm/
 
 .packages
 .pub/

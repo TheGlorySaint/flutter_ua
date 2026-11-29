@@ -1,68 +1,99 @@
-import 'dart:async';
-import 'dart:developer';
-
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_ua/flutter_ua.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  runApp(MyApp());
+  runApp(const ExampleApp());
 }
 
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+class ExampleApp extends StatelessWidget {
+  const ExampleApp({super.key});
 
   @override
-  MyAppState createState() => MyAppState();
-}
-
-class MyAppState extends State<MyApp> {
-  Map<String, dynamic> _properties = {};
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
-      await FlutterUserAgent.init();
-      await initPlatformState();
-    });
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      title: 'flutter_ua example',
+      home: UserAgentPage(),
+    );
   }
+}
 
-  // Platform messages are asynchronous, so we initialize in an async method.
-  Future<void> initPlatformState() async {
-    String platformVersion;
-    var properties = <String, dynamic>{};
+class UserAgentPage extends StatefulWidget {
+  const UserAgentPage({super.key});
 
-    // Platform messages may fail, so we use a try/catch PlatformException.
-    try {
-      platformVersion = FlutterUserAgent.userAgent!;
-      properties = FlutterUserAgent.properties!;
-      log(platformVersion);
-    } on PlatformException {
-      platformVersion = 'Failed to get platform version.';
-    }
+  @override
+  State<UserAgentPage> createState() => _UserAgentPageState();
+}
 
-    // If the widget was removed from the tree while the asynchronous platform
-    // message was in flight, we want to discard the reply rather than calling
-    // setState to update our non-existent appearance.
-    if (!mounted) return;
+class _UserAgentPageState extends State<UserAgentPage> {
+  late Future<UserAgentInfo> _info = FlutterUserAgent.load();
 
+  void _refresh() {
     setState(() {
-      _properties = properties;
+      _info = FlutterUserAgent.load(refresh: true);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(
-          title: const Text('Plugin example app'),
-        ),
-        body: Center(
-          child: Text('Running on: $_properties'),
-        ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('flutter_ua example'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _refresh,
+          ),
+        ],
       ),
+      body: FutureBuilder<UserAgentInfo>(
+        future: _info,
+        builder: (context, snapshot) => switch (snapshot) {
+          AsyncSnapshot(:final error?) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Failed to load the user agent:\n$error',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          AsyncSnapshot(:final data?) => UserAgentList(info: data),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
+    );
+  }
+}
+
+class UserAgentList extends StatelessWidget {
+  const UserAgentList({required this.info, super.key});
+
+  final UserAgentInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = switch (info.platform) {
+      AndroidDetails(:final sdkInt) => 'Android (API $sdkInt)',
+      IosDetails(isSimulator: true) => 'iOS Simulator',
+      IosDetails() => 'iOS device',
+    };
+
+    return ListView(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.devices),
+          title: Text(info.deviceName),
+          subtitle: Text(platform),
+        ),
+        const Divider(),
+        for (final MapEntry(:key, :value) in info.toMap().entries)
+          ListTile(
+            dense: true,
+            title: Text(key),
+            subtitle: SelectableText('${value ?? '(not available)'}'),
+          ),
+      ],
     );
   }
 }
