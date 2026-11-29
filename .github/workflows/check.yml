@@ -88,12 +88,30 @@ jobs:
         working-directory: ./example/android
 
   ios:
-    name: iOS build (${{ matrix.dependency-manager }})
+    name: iOS build (Swift Package Manager)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        dependency-manager: [ 'swift-package-manager', 'cocoapods' ]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build example for the iOS simulator
+        run: flutter build ios --simulator --debug
+        working-directory: ./example
+
+  # Checks the CocoaPods fallback the way a real app uses it: a new app with Swift
+  # Package Manager disabled that depends on this plugin.
+  # The example app cannot be used here: Flutter adds the plugin's Swift package to
+  # the example's Xcode project, which Xcode cannot resolve while Swift Package
+  # Manager is disabled. `pod lib lint` cannot be used either: it pulls the
+  # placeholder `Flutter` pod from CocoaPods trunk, which targets iOS 11 and is
+  # rejected by current Xcode versions.
+  ios-cocoapods:
+    name: iOS build (CocoaPods)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -103,12 +121,18 @@ jobs:
           channel: stable
 
       - name: Use CocoaPods instead of Swift Package Manager
-        if: matrix.dependency-manager == 'cocoapods'
         run: flutter config --no-enable-swift-package-manager
 
-      # Building the example is the CocoaPods check. `pod lib lint` cannot be used:
-      # it pulls the placeholder `Flutter` pod from CocoaPods trunk, which targets
-      # iOS 11 and is rejected by current Xcode versions.
-      - name: Build example for the iOS simulator
-        run: flutter build ios --simulator --debug
-        working-directory: ./example
+      - name: Create an app that depends on the plugin
+        run: |
+          flutter create --platforms=ios --org com.example cocoapods_app
+          cd cocoapods_app
+          flutter pub add "flutter_ua:{\"path\":\"$GITHUB_WORKSPACE\"}"
+        working-directory: ${{ runner.temp }}
+
+      - name: Build the app for the iOS simulator
+        run: |
+          flutter build ios --simulator --debug
+          # Fails if the plugin was not integrated through CocoaPods.
+          grep -q -- '- flutter_ua (' ios/Podfile.lock
+        working-directory: ${{ runner.temp }}/cocoapods_app
